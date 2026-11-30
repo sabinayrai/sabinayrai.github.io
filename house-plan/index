@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House frame – options 1 and 2</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#fafaf8;color:#222}
+.c{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:10px;font-size:14px;color:#555}
+.c b{color:#222;font-weight:500}
+#wrap{width:100%;height:75vh;border-radius:12px;background:#eeede8;overflow:hidden;touch-action:none;cursor:grab}
+.lg{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:13px;color:#555}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.lb{display:flex;justify-content:space-around;font-size:13px;color:#555;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="c">
+  <label>Main floors <input type="range" id="fl" min="1" max="3" step="1" value="2"> <b id="flo">2</b></label>
+  <label>Cantilever <input type="range" id="ct" min="1" max="5" step="0.5" value="3"> <b id="cto">3 ft</b></label>
+  <label><input type="checkbox" id="sl" checked> Slabs</label>
+  <label><input type="checkbox" id="pp" checked> Parapets</label>
+  <button id="rs">Reset view</button>
+</div>
+<div class="lb"><span>Option 1</span><span>Option 2</span></div>
+<div id="wrap"></div>
+<div class="lg">
+  <span><i style="background:#888780"></i>Pillars</span>
+  <span><i style="background:#D85A30"></i>Beams</span>
+  <span><i style="background:#1D9E75"></i>Upper floor frame</span>
+  <span><i style="background:#7F77DD"></i>Cantilever beams</span>
+  <span><i style="background:#EF9F27"></i>Stairs and landing</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const PX=0.017,FH=3.0/PX;
+const wrap=document.getElementById('wrap');
+const W=()=>wrap.clientWidth,Hh=()=>wrap.clientHeight;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,W()/Hh(),1,12000);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(W(),Hh());wrap.appendChild(ren.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.65));
+const dl=new THREE.DirectionalLight(0xffffff,0.7);dl.position.set(400,900,600);scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,0.25);dl2.position.set(-600,300,-400);scene.add(dl2);
+const outline=[[62,45],[265,45],[613,100],[597,330],[541,330],[541,595],[62,595]];
+const pillars=[[91,75],[266,75],[480,113],[593,130],[91,282],[266,282],[480,282],[577,282],[91,417],[266,417],[480,417],[91,553],[266,553],[480,553]];
+const P=i=>pillars[i];
+const beams=[[0,1],[1,2],[2,3],[4,5],[5,6],[6,7],[8,9],[9,10],[11,12],[12,13],[0,4],[4,8],[8,11],[1,5],[5,9],[9,12],[2,6],[6,10],[10,13],[3,7]];
+const mainStair=[490,537,410,563,590];
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const mP=M(0x888780),mB=M(0xD85A30),mS=M(0xEF9F27),mL=M(0xBA7517),mW=M(0xB4B2A9),mNP=M(0x0F6E56),mNB=M(0x1D9E75),mC=M(0x7F77DD);
+const tr=c=>new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false});
+const mSl=tr(0x85B7EB),mNS=tr(0x5DCAA5),mG=M(0xD3D1C7);
+let frame=new THREE.Group();scene.add(frame);
+const cx=330,cz=320;let OX=0;
+function box(w,h,d,m,x,y,z,ry){const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x-cx+OX,y,z-cz);if(ry)g.rotation.y=ry;frame.add(g);}
+function bar(a,b,y,m,w,h){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);box(L,h,w,m,(a[0]+b[0])/2,y,(a[1]+b[1])/2,-Math.atan2(dz,dx));}
+function slab(pts,st,m,y){const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0]-cx,-(p[1]-cz)):s.moveTo(p[0]-cx,-(p[1]-cz)));
+ if(st){const za=Math.min(st[2],st[3]),zb=Math.max(st[2],st[3]);const h=new THREE.Path();h.moveTo(st[0]-cx,-(za-cz));h.lineTo(st[0]-cx,-(zb-cz));h.lineTo(st[1]-cx,-(zb-cz));h.lineTo(st[1]-cx,-(za-cz));s.holes.push(h);}
+ const g=new THREE.ExtrudeGeometry(s,{depth:9,bevelEnabled:false});g.rotateX(-Math.PI/2);const me=new THREE.Mesh(g,m);me.position.set(OX,y,0);frame.add(me);}
+function flight(st,y0,H){const [x0,x1,za,zb,zl]=st;const steps=18,run=(zb-za)/(steps-1),rise=H/steps,xc=(x0+x1)/2,w=x1-x0;
+ for(let i=1;i<steps;i++)box(w,8,Math.abs(run)+2,mS,xc,y0+i*rise,za+(i-0.5)*run);
+ box(w,10,Math.abs(zl-zb),mL,xc,y0+H,(zb+zl)/2);}
+function parapet(pts,y,m){const ph=1.0/PX;for(let i=0;i<pts.length;i++)bar(pts[i],pts[(i+1)%pts.length],y+ph/2,m,8,ph);}
+function optDefs(c){const z1=417-c,x2=266-c,z2=282-c;return[
+ {ox:-400,pil:[8,9,10,11,12,13],bm:[[8,9],[9,10],[11,12],[12,13],[8,11],[9,12],[10,13]],
+  rect:[[62,z1],[541,z1],[541,595],[62,595]],
+  cant:[[P(8),[91,z1+7]],[P(9),[266,z1+7]],[P(10),[480,z1+7]],[[62,z1+7],[541,z1+7]]],
+  up:[209,256,426,553,592]},
+ {ox:400,pil:[5,6,9,10,12,13],bm:[[5,6],[9,10],[12,13],[5,9],[9,12],[6,10],[10,13]],
+  rect:[[x2,z2],[541,z2],[541,595],[x2,595]],
+  cant:[[P(5),[x2+7,282]],[P(9),[x2+7,417]],[P(12),[x2+7,553]],[P(5),[266,z2+7]],[P(6),[480,z2+7]],[[x2+7,z2+7],[541,z2+7]],[[x2+7,z2+7],[x2+7,595]]],
+  up:mainStair}];}
+const fl=document.getElementById('fl'),ct=document.getElementById('ct'),sl=document.getElementById('sl'),pp=document.getElementById('pp');
+const target=new THREE.Vector3();let th=0.55,ph=1.05,r=2800;
+function draw(){cam.position.set(target.x+r*Math.sin(ph)*Math.sin(th),target.y+r*Math.cos(ph),target.z+r*Math.sin(ph)*Math.cos(th));cam.lookAt(target);ren.render(scene,cam);}
+function build(){scene.remove(frame);frame=new THREE.Group();scene.add(frame);
+ const n=+fl.value,H=FH,c=(+ct.value)*0.3048/PX;
+ optDefs(c).forEach(o=>{OX=o.ox;slab(outline,null,mG,-9);
+  for(let f=0;f<n;f++){const y0=f*H;
+   pillars.forEach(p=>box(18,H,18,mP,p[0],y0+H/2,p[1]));
+   beams.forEach(b=>bar(P(b[0]),P(b[1]),y0+H-12,mB,14,24));
+   flight(mainStair,y0,H);if(sl.checked)slab(outline,mainStair,mSl,y0+H);}
+  const y0=n*H;
+  o.pil.forEach(i=>box(18,H,18,mNP,P(i)[0],y0+H/2,P(i)[1]));
+  o.bm.forEach(b=>bar(P(b[0]),P(b[1]),y0+H-12,mNB,14,24));
+  o.cant.forEach(b=>bar(b[0],b[1],y0+H-12,mC,14,24));
+  flight(o.up,y0,H);if(sl.checked)slab(o.rect,o.up,mNS,y0+H);
+  if(pp.checked){parapet(outline,y0+9,mW);parapet(o.rect,y0+H+9,mW);}});
+ OX=0;target.set(0,(n+1)*H/2,0);
+ document.getElementById('flo').textContent=n;
+ document.getElementById('cto').textContent=(+ct.value).toFixed(1).replace('.0','')+' ft';draw();}
+[fl,ct].forEach(e=>e.addEventListener('input',build));[sl,pp].forEach(e=>e.addEventListener('change',build));
+document.getElementById('rs').onclick=()=>{th=0.55;ph=1.05;r=2800;draw();};
+let drag=null,pinch=null;
+wrap.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};wrap.setPointerCapture(e.pointerId);});
+wrap.addEventListener('pointermove',e=>{if(!drag||pinch)return;th-=(e.clientX-drag.x)*0.008;ph=Math.min(1.5,Math.max(0.1,ph-(e.clientY-drag.y)*0.008));drag={x:e.clientX,y:e.clientY};draw();});
+wrap.addEventListener('pointerup',()=>{drag=null;});
+wrap.addEventListener('wheel',e=>{e.preventDefault();r=Math.min(6000,Math.max(700,r*(1+e.deltaY*0.001)));draw();},{passive:false});
+wrap.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch){r=Math.min(6000,Math.max(700,r*pinch/d));draw();}pinch=d;}},{passive:true});
+wrap.addEventListener('touchend',()=>{pinch=null;});
+addEventListener('resize',()=>{cam.aspect=W()/Hh();cam.updateProjectionMatrix();ren.setSize(W(),Hh());draw();});
+build();
+</script>
+</body>
+</html>
